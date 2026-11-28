@@ -6,6 +6,7 @@ import dev.gorgi.notes.editor.NoteEditor;
 import dev.gorgi.notes.markdown.TaskLinks;
 import dev.gorgi.notes.model.Workspace;
 import dev.gorgi.notes.storage.WorkspaceStore;
+import dev.gorgi.notes.theme.Theme;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
@@ -13,7 +14,11 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import javafx.beans.InvalidationListener;
+import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Worker;
 import javafx.event.Event;
@@ -29,6 +34,7 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
@@ -36,6 +42,8 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Text;
 import javafx.scene.web.WebView;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -93,6 +101,13 @@ class CollectionsUiTest {
       fx(
           () -> {
             startApp();
+            var theme = (Theme) control("theme");
+            assertEquals(theme.userAgentStylesheet(), Application.getUserAgentStylesheet());
+            var newNote = (Button) stage.getScene().lookup("#new-note");
+            assertTrue(
+                newNote.getBackground().getFills().stream()
+                    .anyMatch(fill -> Color.web(theme.accent()).equals(fill.getFill())),
+                "The AtlantaFX accent button uses the notebook palette");
             assertEquals(Set.of("task", "independent"), taskIds());
             assertEquals("1/2", ((Label) control("taskCount")).getText());
             return null;
@@ -139,28 +154,59 @@ class CollectionsUiTest {
             assertTrue(taskIds().isEmpty(), "An open, unfocused note hides its tasks");
             assertEquals("0/0", ((Label) control("taskCount")).getText());
             var newTab = tabs().getSelectionModel().getSelectedItem();
+            var active = selector().getValue();
+            var lostActiveChoice = new AtomicBoolean();
+            InvalidationListener watchChoices =
+                ignored -> {
+                  if (!selector().getItems().contains(active)) {
+                    lostActiveChoice.set(true);
+                  }
+                };
+            selector().getItems().addListener(watchChoices);
             tabs().getSelectionModel().select(tab("b1"));
+            assertDisplayedCollection("Beta");
             assertEquals(Set.of("task-beta"), taskIds(), "Selecting a note restores its tasks");
             tabs().getSelectionModel().select(newTab);
+            assertDisplayedCollection("Beta");
+            selector().getItems().removeListener(watchChoices);
+            assertFalse(lostActiveChoice.get(), "A tab switch must keep the active collection listed");
             assertTrue(taskIds().isEmpty());
             return null;
           });
       String created =
           fx(() -> (String) tabs().getSelectionModel().getSelectedItem().getUserData());
-      fx(
-          () -> {
-            item(menu("Collections"), "Alpha").fire();
-            assertEquals("Alpha", selector().getValue().name());
-            assertEquals(Set.of("a1"), tabIds());
-            assertEquals(Set.of("task"), taskIds());
-            assertSame(
-                alphaEditor, editor(), "Switching collections preserves the editor and its draft");
-            var cell = noteCell("a2");
+      boolean sidebarWasHidden =
+          fx(
+              () -> {
+                item(menu("Collections"), "Alpha").fire();
+                assertEquals("Alpha", selector().getValue().name());
+                assertEquals(Set.of("a1"), tabIds());
+                assertEquals(Set.of("task"), taskIds());
+                assertSame(
+                    alphaEditor, editor(), "Switching collections preserves the editor and its draft");
+                var split = (SplitPane) control("body");
+                boolean hidden = !split.getItems().contains(control("sidebar"));
+                if (hidden) {
+                  ((Button) control("sidebarToggle")).fire();
+                }
+                return hidden;
+              });
+      withVisibleNoteCell(
+          "a2",
+          cell -> {
+            var name = (Label) cell.lookup(".note-name");
+            assertEquals(Color.web(((Theme) control("theme")).noteColor()), name.getTextFill());
             assertNotNull(cell.getContextMenu(), "A note row has a right-click menu");
             var move = (Menu) item(cell.getContextMenu().getItems(), "Move to collection…");
             move.getOnShowing().handle(new Event(Menu.ON_SHOWING));
             assertTrue(item(move, "Alpha").isDisable());
             item(move, "Beta").fire();
+          });
+      fx(
+          () -> {
+            if (sidebarWasHidden) {
+              ((Button) control("sidebarToggle")).fire();
+            }
             assertEquals(Set.of("a1"), noteIds());
             choose("Beta");
             assertEquals(Set.of("b1", "a2", created), noteIds());
@@ -286,7 +332,7 @@ class CollectionsUiTest {
           "Renamed gamma");
       fx(
           () -> {
-            assertEquals("Renamed gamma", selector().getValue().name());
+            assertDisplayedCollection("Renamed gamma");
             assertEquals(Set.of("a1"), tabIds());
             assertEquals(Set.of("task"), taskIds());
             return null;
@@ -349,6 +395,7 @@ class CollectionsUiTest {
                       new KeyEvent(
                           KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
               assertEquals(taskTab, tabs().getSelectionModel().getSelectedItem().getUserData());
+              assertDisplayedCollection("Beta");
               assertTrue(taskIds().isEmpty(), "Selecting a task hides its source note's tasks");
               editor().setMode("Write");
               editor().source().setText("## Task draft saved after dragging\n");
@@ -412,6 +459,8 @@ class CollectionsUiTest {
           assertTrue(taskIds().isEmpty());
           assertTrue(editor().markdown().contains("Task draft saved after dragging"));
           choose("All notes");
+          tabs().getSelectionModel().select(tab("a1"));
+          assertDisplayedCollection("All notes");
           assertEquals(allTabs, tabOrder(), "The combined view retains the complete saved order");
           stopApp();
           return null;
@@ -531,6 +580,18 @@ class CollectionsUiTest {
     return (ComboBox<Workspace.Collection>) control("headerCollection");
   }
 
+  private void assertDisplayedCollection(String name) {
+    stage.getScene().getRoot().applyCss();
+    stage.getScene().getRoot().layout();
+    var combo = selector();
+    var cell = (ListCell<?>) combo.lookup("#note-collection > .list-cell");
+    assertEquals(name, combo.getValue().name());
+    assertNotNull(cell, "The closed collection dropdown has a display cell");
+    assertTrue(cell.isVisible());
+    assertEquals(name, cell.getText(), "Visible collection name");
+    assertFalse(((Text) cell.lookup(".text")).getText().isBlank(), "The label paints text");
+  }
+
   @SuppressWarnings("unchecked")
   private ListView<Workspace.Note> notes() {
     return (ListView<Workspace.Note>) control("noteList");
@@ -593,14 +654,35 @@ class CollectionsUiTest {
     return (NoteEditor) tabs().getSelectionModel().getSelectedItem().getContent();
   }
 
-  private ListCell<?> noteCell(String id) {
-    var list = notes();
-    var note =
-        list.getItems().stream().filter(item -> item.id().equals(id)).findFirst().orElseThrow();
-    var cell = list.getCellFactory().call(list);
-    cell.updateListView(list);
-    cell.updateIndex(list.getItems().indexOf(note));
-    return cell;
+  private void withVisibleNoteCell(String id, Consumer<ListCell<?>> action) throws Exception {
+    fx(
+        () -> {
+          var list = notes();
+          var note =
+              list.getItems().stream().filter(item -> item.id().equals(id)).findFirst().orElseThrow();
+          list.scrollTo(note);
+          return null;
+        });
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+    while (System.nanoTime() < deadline) {
+      if (fx(
+          () -> {
+            for (var node : notes().lookupAll(".list-cell")) {
+              if (node instanceof ListCell<?> cell
+                  && cell.getItem() instanceof Workspace.Note note
+                  && id.equals(note.id())
+                  && cell.lookup(".note-name") != null) {
+                action.accept(cell);
+                return true;
+              }
+            }
+            return false;
+          })) {
+        return;
+      }
+      Thread.sleep(25);
+    }
+    throw new AssertionError("Sidebar did not display note " + id);
   }
 
   private static void awaitPreview(NoteEditor editor) throws Exception {

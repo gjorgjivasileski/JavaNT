@@ -1,4 +1,5 @@
 module dev.gorgi.javafxnotes {
+    requires atlantafx.base;
     requires javafx.controls;
     requires javafx.web;
     requires java.xml;

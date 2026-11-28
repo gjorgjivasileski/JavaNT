@@ -22,18 +22,22 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.CRC32;
 import java.util.zip.DeflaterOutputStream;
+import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Worker;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SplitPane;
 import javafx.scene.image.Image;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
 import javafx.scene.web.WebView;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
@@ -279,6 +283,7 @@ class ToolbarUiTest {
                   "#81a2be",
                   "#2a3236",
                   "SansSerif");
+          Application.setUserAgentStylesheet(dark.userAgentStylesheet());
           stage.getScene().getRoot().setStyle(dark.fxStyle());
           editor.setTheme(dark);
           stage.getScene().getRoot().applyCss();
@@ -306,11 +311,18 @@ class ToolbarUiTest {
           more(editor).show();
           var popup =
               javafx.stage.Window.getWindows().stream()
-                  .filter(window -> window != stage && window.isShowing())
-                  .filter(window -> window.getScene().lookup(".context-menu") != null)
+                  .filter(ContextMenu.class::isInstance)
+                  .map(ContextMenu.class::cast)
+                  .filter(ContextMenu::isShowing)
                   .findFirst()
                   .orElseThrow();
-          saveScreenshot(popup.getScene().snapshot(null), Path.of("target/toolbar-menu.png"));
+          var menu = (Region) popup.getSkin().getNode();
+          var snapshot = popup.getScene().snapshot(null);
+          assertTrue(
+              menu.getBackground().getFills().stream()
+                  .anyMatch(fill -> Color.web("#0e1113").equals(fill.getFill())),
+              () -> "Unexpected popup colors: " + menu.getBackground().getFills());
+          saveScreenshot(snapshot, Path.of("target/toolbar-menu.png"));
           more(editor).hide();
           return null;
         });
@@ -320,7 +332,9 @@ class ToolbarUiTest {
     editors.add(editor);
     var root = new StackPane(editor);
     root.getStyleClass().add("app");
-    root.setStyle(Theme.fallback().fxStyle());
+    var theme = Theme.fallback();
+    Application.setUserAgentStylesheet(theme.userAgentStylesheet());
+    root.setStyle(theme.fxStyle());
     var scene = new Scene(root, 980, 560);
     scene.getStylesheets().add(NoteEditor.class.getResource("../app.css").toExternalForm());
     stage.setScene(scene);
