@@ -398,7 +398,9 @@ public final class NotesApp extends Application {
                     info(
                         "JavaFX Notes",
                         "A quiet home for notes and next steps.\n"
-                            + "Java 26 · JavaFX · Markdown\n\n"
+                            + "Java "
+                            + System.getProperty("java.version")
+                            + " · JavaFX · Markdown\n\n"
                             + "Saved on this device:\n"
                             + store.directory()
                             + "\n\n"

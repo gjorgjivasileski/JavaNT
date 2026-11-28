@@ -335,6 +335,9 @@ class CollectionsUiTest {
         fx(
             () -> {
               startApp();
+              // The drag gesture measures tab headers immediately after opening a task.
+              tabs().setStyle("-fx-open-tab-animation: none; -fx-close-tab-animation: none;");
+              tabs().applyCss();
               choose("Beta");
               tabs().getSelectionModel().select(tab("a2"));
               var editor = editor();
