@@ -19,21 +19,35 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.CRC32;
 import java.util.zip.DeflaterOutputStream;
+import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Worker;
+import javafx.geometry.Pos;
+import javafx.event.ActionEvent;
+import javafx.scene.AccessibleAction;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SplitPane;
 import javafx.scene.image.Image;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
 import javafx.scene.web.WebView;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
@@ -49,6 +63,10 @@ class ToolbarUiTest {
   private static final String IMAGE =
       "data:image/png;base64,"
           + "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+  private static final List<String> FORMAT_COMMANDS =
+      List.of(
+          "bold", "italic", "strikethrough", "heading", "link", "image", "bullets",
+          "numbered-list", "checklist", "quote", "code-block", "flowchart");
   private final List<NoteEditor> editors = new ArrayList<>();
   private ExecutorService rendering;
   private Stage stage;
@@ -107,6 +125,9 @@ class ToolbarUiTest {
                   .map(MenuItem::getText)
                   .toList());
           assertTrue(((RadioMenuItem) menu(editor, "Text")).isSelected());
+          for (String name : List.of("Text", "Markdown", "Split view")) {
+            assertNotNull(menu(editor, name).getGraphic(), name);
+          }
           assertEquals(1, split(editor).getItems().size());
           assertNotNull(editor.lookup("#markdown-preview"));
           assertNull(editor.lookup("#markdown-source"));
@@ -175,18 +196,20 @@ class ToolbarUiTest {
     awaitText(editor, "Quote this paragraph");
     fx(
         () -> {
+          resizeEditor(editor, 230);
           selectParagraph(editor);
           assertTrue(more(editor).isFocusTraversable());
           more(editor).requestFocus();
           more(editor).show();
           assertTrue(more(editor).isShowing());
-          menu(editor, "Quote block").fire();
+          menu(editor, "Quote").getStyleableNode().executeAccessibleAction(AccessibleAction.FIRE);
           more(editor).hide();
           editor.flushPendingEdits();
           assertTrue(
               editor.markdown().contains("> Quote this paragraph"),
               "The overflow action formats the selected preview paragraph");
           menu(editor, "Markdown").fire();
+          resizeEditor(editor, 900);
           editor.source().setText("Task from text view\n");
           menu(editor, "Text").fire();
           return null;
@@ -204,7 +227,7 @@ class ToolbarUiTest {
   }
 
   @Test
-  void taskDetailsImagesAndControlsWorkInNarrowAndThemedEditors() throws Exception {
+  void taskDetailsImagesAndControlsWorkInLightAndDarkThemes() throws Exception {
     var task = new AtomicReference<>(new Workspace.Todo("task", "Task", false));
     var editor =
         fx(
@@ -251,23 +274,6 @@ class ToolbarUiTest {
           assertEquals(
               20 / Workspace.DEFAULT_EDITOR_FONT_SIZE, preview(editor).getFontScale(), .001);
           assertTrue(editor.source().getStyle().contains("20.0px"));
-          for (double width : List.of(320.0, 900.0)) {
-            editor.setMaxWidth(width);
-            stage.getScene().getRoot().applyCss();
-            stage.getScene().getRoot().layout();
-            assertTrue(editor.getWidth() <= width + 1);
-            for (var control : editor.lookupAll(".format-button")) {
-              var bounds = editor.sceneToLocal(control.localToScene(control.getBoundsInLocal()));
-              assertTrue(bounds.getMinX() >= 0 && bounds.getMaxX() <= editor.getWidth() + 1);
-            }
-            var menuBounds =
-                editor.sceneToLocal(more(editor).localToScene(more(editor).getBoundsInLocal()));
-            assertTrue(menuBounds.getMinX() >= 0 && menuBounds.getMaxX() <= editor.getWidth() + 1);
-            more(editor).show();
-            assertTrue(
-                more(editor).isShowing(), "The three-dot menu stays usable at narrow widths");
-            more(editor).hide();
-          }
           saveScreenshot(editor.snapshot(null, null), Path.of("target/toolbar-light.png"));
           var dark =
               new Theme(
@@ -279,6 +285,7 @@ class ToolbarUiTest {
                   "#81a2be",
                   "#2a3236",
                   "SansSerif");
+          Application.setUserAgentStylesheet(dark.userAgentStylesheet());
           stage.getScene().getRoot().setStyle(dark.fxStyle());
           editor.setTheme(dark);
           stage.getScene().getRoot().applyCss();
@@ -306,21 +313,181 @@ class ToolbarUiTest {
           more(editor).show();
           var popup =
               javafx.stage.Window.getWindows().stream()
-                  .filter(window -> window != stage && window.isShowing())
-                  .filter(window -> window.getScene().lookup(".context-menu") != null)
+                  .filter(ContextMenu.class::isInstance)
+                  .map(ContextMenu.class::cast)
+                  .filter(ContextMenu::isShowing)
                   .findFirst()
                   .orElseThrow();
-          saveScreenshot(popup.getScene().snapshot(null), Path.of("target/toolbar-menu.png"));
+          var menu = (Region) popup.getSkin().getNode();
+          var snapshot = popup.getScene().snapshot(null);
+          assertTrue(
+              menu.getBackground().getFills().stream()
+                  .anyMatch(fill -> Color.web("#0e1113").equals(fill.getFill())),
+              () -> "Unexpected popup colors: " + menu.getBackground().getFills());
+          saveScreenshot(snapshot, Path.of("target/toolbar-menu.png"));
           more(editor).hide();
           return null;
         });
   }
 
+  @Test
+  void resizingMovesCommandsIntoMoreAndRestoresTheirState() throws Exception {
+    var task = new AtomicReference<>(new Workspace.Todo("task", "Resize", false));
+    var editor =
+        fx(
+            () ->
+                show(
+                    NoteEditor.forTask(
+                        task.get(), Theme.fallback(), rendering, task::set, url -> {},
+                        change -> {}, id -> true)));
+    awaitText(editor, "");
+    fx(
+        () -> {
+          resizeEditor(editor, 900);
+          assertEquals(FORMAT_COMMANDS.size(), checkOverflow(editor));
+          assertTrue(button(editor, "image").isDisabled());
+          var bold = button(editor, "bold");
+          var tip = bold.getTooltip();
+          assertTrue(tip.getShowDelay().toMillis() <= 250);
+          assertNotNull(tip.getGraphic().lookup(".editor-tip-shortcut"));
+          tip.show(stage, 0, 0);
+          assertTrue(tip.isShowing());
+          assertEquals(
+              bold.localToScreen(bold.getLayoutBounds()).getMaxY(), tip.getAnchorY(), 8,
+              "The hint opens immediately below the button");
+          tip.hide();
+
+          resizeEditor(editor, 250);
+          int inline = checkOverflow(editor);
+          assertTrue(inline > 0 && inline < FORMAT_COMMANDS.size());
+          resizeEditor(editor, 42);
+          assertEquals(0, checkOverflow(editor));
+          var toolbar = (HBox) editor.lookup("#editor-toolbar");
+          assertEquals(
+              List.of(more(editor)),
+              toolbar.getChildren().stream().filter(Node::isVisible).toList());
+
+          more(editor).show();
+          var image = menu(editor, "Insert image");
+          assertTrue(image.isDisable());
+          var inserted = new AtomicInteger();
+          editor.setOnInsertImage(inserted::incrementAndGet);
+          assertFalse(image.isDisable());
+          image.getStyleableNode().executeAccessibleAction(AccessibleAction.FIRE);
+          assertEquals(1, inserted.get());
+          more(editor).show();
+          var fontItem = (CustomMenuItem) menu(editor, "Text size");
+          var popupSize = (Spinner<?>) fontItem.getContent().lookup(".spinner");
+          popupSize.getEditor().setText("23");
+          popupSize.getEditor().fireEvent(new ActionEvent());
+          assertEquals(23 / Workspace.DEFAULT_EDITOR_FONT_SIZE, preview(editor).getFontScale(), .001);
+          var done = (CheckMenuItem) menu(editor, "Done");
+          done.getStyleableNode().executeAccessibleAction(AccessibleAction.FIRE);
+          assertTrue(task.get().done());
+
+          resizeEditor(editor, 900);
+          assertEquals(FORMAT_COMMANDS.size(), checkOverflow(editor));
+          assertFalse(button(editor, "image").isDisabled());
+          var size = (Spinner<?>) editor.lookup("#editor-font-size");
+          assertTrue(size.getParent().isVisible());
+          assertEquals(23, size.getValue());
+          var checkbox = (CheckBox) editor.lookup("#task-done");
+          assertTrue(checkbox.isVisible());
+          assertTrue(checkbox.isSelected());
+          return null;
+        });
+  }
+
+  @Test
+  void overflowedCommandsKeepTheirShortcutsInBothEditors() throws Exception {
+    var editor =
+        fx(
+            () ->
+                show(
+                    new NoteEditor(
+                        new Workspace.Note("note", "Keys", "collection", "Quoted row\n"),
+                        List.of(), Theme.fallback(), rendering, note -> {}, url -> {})));
+    awaitText(editor, "Quoted row");
+    fx(
+        () -> {
+          resizeEditor(editor, 200);
+          assertTrue(menu(editor, "Quote").isVisible());
+          selectParagraph(editor);
+          preview(editor).getEngine().executeScript("document.body.focus()");
+          pressShortcut(preview(editor), KeyCode.PERIOD, true);
+          editor.flushPendingEdits();
+          assertTrue(editor.markdown().contains("> Quoted row"));
+
+          menu(editor, "Markdown").fire();
+          assertTrue(menu(editor, "Code").isVisible());
+          var source = editor.source();
+          source.setText("return value;");
+          source.selectAll();
+          pressShortcut(source, KeyCode.E, false);
+          assertEquals("```\nreturn value;\n```", source.getText());
+          return null;
+        });
+  }
+
+  private static void pressShortcut(Node target, KeyCode key, boolean shift) {
+    boolean mac = System.getProperty("os.name").startsWith("Mac");
+    target.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, shift, !mac, false, mac));
+  }
+
+  /** Checks the on-screen row and the real menu entries form one ordered set of commands. */
+  private static int checkOverflow(NoteEditor editor) {
+    var bar = (HBox) editor.lookup("#editor-toolbar");
+    var more = more(editor);
+    var inline = new ArrayList<String>();
+    for (var child : bar.getChildren()) {
+      assertEquals(child.isManaged(), child.isVisible());
+      if (!child.isVisible()) {
+        continue;
+      }
+      var bounds = child.getBoundsInParent();
+      assertTrue(bounds.getMinX() >= 0 && bounds.getMaxX() <= bar.getWidth() + 1);
+      assertEquals(more.getBoundsInParent().getCenterY(), bounds.getCenterY(), 1);
+      if (child.getStyleClass().contains("format-button")) {
+        inline.add(child.getId().substring("format-".length()));
+      }
+    }
+    assertEquals(FORMAT_COMMANDS.subList(0, inline.size()), inline);
+    more.show();
+    assertTrue(more.isShowing());
+    var overflow = new ArrayList<String>();
+    for (var item : more.getItems()) {
+      if (item.isVisible() && item.getId() != null && item.getId().startsWith("overflow-")) {
+        assertNotNull(item.getStyleableNode(), item.getId());
+        String action = item.getId().substring("overflow-".length());
+        if (FORMAT_COMMANDS.contains(action)) {
+          assertNotNull(item.getGraphic(), action);
+          overflow.add(action);
+        }
+      }
+    }
+    more.hide();
+    assertEquals(FORMAT_COMMANDS.subList(inline.size(), FORMAT_COMMANDS.size()), overflow);
+    return inline.size();
+  }
+
+  private static void resizeEditor(NoteEditor editor, double width) {
+    // Exercise the requested editor width even when the window manager tiles the test stage.
+    editor.setMinWidth(width);
+    editor.setMaxWidth(width);
+    var root = editor.getScene().getRoot();
+    root.applyCss();
+    root.layout();
+    assertEquals(width, editor.getWidth(), 1);
+  }
+
   private NoteEditor show(NoteEditor editor) {
     editors.add(editor);
     var root = new StackPane(editor);
+    root.setAlignment(Pos.TOP_LEFT);
     root.getStyleClass().add("app");
-    root.setStyle(Theme.fallback().fxStyle());
+    var theme = Theme.fallback();
+    Application.setUserAgentStylesheet(theme.userAgentStylesheet());
+    root.setStyle(theme.fxStyle());
     var scene = new Scene(root, 980, 560);
     scene.getStylesheets().add(NoteEditor.class.getResource("../app.css").toExternalForm());
     stage.setScene(scene);
@@ -342,13 +509,16 @@ class ToolbarUiTest {
 
   private static MenuItem menu(NoteEditor editor, String name) {
     return more(editor).getItems().stream()
+        .filter(MenuItem::isVisible)
         .filter(item -> name.equals(item.getText()))
         .findFirst()
         .orElseThrow();
   }
 
   private static Button button(NoteEditor editor, String id) {
-    return (Button) editor.lookup("#format-" + id);
+    var button = (Button) editor.lookup("#format-" + id);
+    assertTrue(button.isVisible(), id + " must be available on the toolbar");
+    return button;
   }
 
   private static void selectParagraph(NoteEditor editor) {

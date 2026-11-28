@@ -1,11 +1,18 @@
 package dev.gorgi.notes.editor;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import javafx.geometry.Orientation;
-import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
@@ -14,17 +21,22 @@ import javafx.scene.control.Separator;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.ToggleGroup;
-import javafx.scene.control.Tooltip;
-import javafx.scene.layout.FlowPane;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.StackPane;
-import javafx.scene.shape.SVGPath;
+import javafx.scene.layout.Region;
 
-/** Compact formatting controls and the editor's view menu. */
+/** A single row of editor commands with a shared overflow and view menu. */
 final class EditorToolbar extends HBox {
+  private record Tool(Region control, MenuItem menuItem) {}
+
+  private final List<Tool> tools = new ArrayList<>();
+  private final Map<KeyCombination, Button> shortcuts = new LinkedHashMap<>();
+  private final MenuButton more = new MenuButton("More", ToolbarIcon.MORE.graphic());
+  private final SeparatorMenuItem viewSeparator = new SeparatorMenuItem();
   private final ToggleGroup modes = new ToggleGroup();
   private final Button image;
+  private int visibleCount = -1;
 
   EditorToolbar(
       Consumer<String> format,
@@ -32,110 +44,186 @@ final class EditorToolbar extends HBox {
       Consumer<String> changeMode,
       Spinner<Integer> fontSize,
       CheckBox completion) {
-    getStyleClass().add("format-toolbar");
     setId("editor-toolbar");
-    var tools = new FlowPane(2, 3);
-    tools.setMinWidth(0);
-    tools.getStyleClass().add("format-tools");
-    HBox.setHgrow(tools, Priority.ALWAYS);
-    image =
-        tool(
-            "Image",
-            "image",
-            "Insert image · Ctrl+Shift+I",
-            "M2 3H14V13H2ZM2 11L6 7L10 11L12 9L14 11M11 5H11.01",
-            () -> {});
-    tools
-        .getChildren()
-        .addAll(
-            tool(
-                "B",
-                "bold",
-                "Bold · Ctrl+B",
-                "M4 2.5H8A2.75 2.75 0 0 1 8 8H4ZM4 8H8.5A2.75 2.75 0 0 1 8.5 13.5H4Z",
-                () -> format.accept("bold")),
-            tool(
-                "I",
-                "italic",
-                "Italic · Ctrl+I",
-                "M7 2.5H13M3 13.5H9M10 2.5L6 13.5",
-                () -> format.accept("italic")),
-            tool(
-                "S",
-                "strikethrough",
-                "Strikethrough",
-                "M12 4C11 1 4 1 4 5C4 6 5 7 7 7M9 9C14 9 13 14 8 14C5 14 4 13 4 12M2 8H14",
-                () -> format.accept("strikeThrough")),
-            divider(),
-            tool(
-                "H",
-                "heading",
-                "Heading",
-                "M3 3V13M11 3V13M3 8H11M14 10V14",
-                () -> format.accept("heading")),
-            tool(
-                "↗",
-                "link",
-                "Link",
-                "M6 10L10 6M5 9L3 11A2.8 2.8 0 0 0 7 15L10 12M11 7L13 5A2.8 2.8 0 0 0 9 1L6 4",
-                () -> format.accept("link")),
-            image,
-            divider(),
-            tool(
-                "\uD83D\uDCCB",
-                "bullets",
-                "Bullet list",
-                "M2 4H2.01M2 8H2.01M2 12H2.01M6 4H14M6 8H14M6 12H14",
-                () -> format.accept("insertUnorderedList")),
-            tool(
-                "1.",
-                "numbered-list",
-                "Numbered list",
-                "M1 2H2V6M1 6H3M1 10C1 8 4 8 3 10L1 13H4M7 4H14M7 11H14",
-                () -> format.accept("insertOrderedList")),
-            tool(
-                "☐",
-                "checklist",
-                "Add or remove task from this row",
-                "M2 3H12V13H2ZM5 7L7 9L14 2",
-                checklist));
+    getStyleClass().add("format-toolbar");
+    setMinWidth(0);
+
+    button("bold", "Bold", ToolbarIcon.BOLD, "Shortcut+B", () -> format.accept("bold"));
+    button("italic", "Italic", ToolbarIcon.ITALIC, "Shortcut+I", () -> format.accept("italic"));
+    button(
+        "strikethrough",
+        "Strikethrough",
+        ToolbarIcon.STRIKETHROUGH,
+        null,
+        () -> format.accept("strikeThrough"));
+    button("heading", "Heading", ToolbarIcon.HEADING, null, () -> format.accept("heading"));
+    divider();
+    button("link", "Link", ToolbarIcon.LINK, null, () -> format.accept("link"));
+    image = button("image", "Insert image", ToolbarIcon.IMAGE, "Shortcut+Shift+I", () -> {});
     image.setDisable(true);
-    var fontLabel = new Label("Text size");
-    fontLabel.setLabelFor(fontSize);
-    var fontControl = new HBox(4, fontLabel, fontSize);
-    fontControl.getStyleClass().add("editor-font-control");
-    tools.getChildren().add(fontControl);
+    divider();
+    button(
+        "bullets",
+        "Unordered list",
+        ToolbarIcon.BULLETS,
+        "Shortcut+8",
+        () -> format.accept("insertUnorderedList"));
+    button(
+        "numbered-list",
+        "Numbered list",
+        ToolbarIcon.NUMBERED_LIST,
+        "Shortcut+Shift+7",
+        () -> format.accept("insertOrderedList"));
+    button("checklist", "Task list", ToolbarIcon.CHECKLIST, "Shortcut+Shift+L", checklist);
+    divider();
+    button(
+        "quote", "Quote", ToolbarIcon.QUOTE, "Shortcut+Shift+Period", () -> format.accept("quote"));
+    button("code-block", "Code", ToolbarIcon.CODE, "Shortcut+E", () -> format.accept("code"));
+    button("flowchart", "Flowchart", ToolbarIcon.FLOWCHART, null, () -> format.accept("flowchart"));
+    divider();
+    var menuSize = new Spinner<Integer>(fontSize.getValueFactory());
+    var sizeItem = new CustomMenuItem(fontControl(menuSize), false);
+    sizeItem.setText("Text size");
+    sizeItem.setId("overflow-font-size");
+    addTool(fontControl(fontSize), sizeItem);
     if (completion != null) {
-      tools.getChildren().add(completion);
+      var done = new CheckMenuItem(completion.getText());
+      done.selectedProperty().bindBidirectional(completion.selectedProperty());
+      done.setId("overflow-task-done");
+      addTool(completion, done);
+      EditorTooltips.install(completion, "Task complete", null);
     }
-    var more = new MenuButton("…", icon("M3 8H3.01M8 8H8.01M13 8H13.01"));
+
     more.setId("editor-more");
     more.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
     more.setAccessibleText("More formatting and editor views");
-    more.setTooltip(new Tooltip("More formatting and editor views"));
     more.setFocusTraversable(true);
     more.getStyleClass().add("editor-more");
+    EditorTooltips.install(more, "More options", null);
     more.getItems()
         .addAll(
-            item("Quote block", "quote", () -> format.accept("quote")),
-            item("Code block", "code-block", () -> format.accept("code")),
-            item("Flowchart", "flowchart", () -> format.accept("flowchart")),
-            new SeparatorMenuItem(),
-            view("Text", "Read", changeMode),
-            view("Markdown", "Write", changeMode),
-            view("Split view", "Split", changeMode));
-    getChildren().addAll(tools, more);
+            viewSeparator,
+            view("Text", "Read", ToolbarIcon.TEXT, changeMode),
+            view("Markdown", "Write", ToolbarIcon.MARKDOWN, changeMode),
+            view("Split view", "Split", ToolbarIcon.SPLIT, changeMode));
+    getChildren().add(more);
     selectMode("Read");
+  }
+
+  private Button button(
+      String id, String label, ToolbarIcon icon, String shortcut, Runnable action) {
+    var button = new Button(label, icon.graphic());
+    button.setId("format-" + id);
+    button.getStyleClass().add("format-button");
+    button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+    button.setAccessibleText(label);
+    button.setFocusTraversable(false);
+    button.setOnAction(event -> action.run());
+    var keys = shortcut == null ? null : KeyCombination.valueOf(shortcut);
+    if (keys != null) {
+      shortcuts.put(keys, button);
+    }
+    EditorTooltips.install(button, label, keys == null ? null : keys.getDisplayText());
+
+    var item = new MenuItem(label, icon.graphic());
+    item.setId("overflow-" + id);
+    item.disableProperty().bind(button.disableProperty());
+    item.setOnAction(event -> button.fire());
+    addTool(button, item);
+    return button;
+  }
+
+  private void addTool(Region control, MenuItem item) {
+    tools.add(new Tool(control, item));
+    getChildren().add(control);
+    more.getItems().add(item);
+  }
+
+  private void divider() {
+    var divider = new Separator(Orientation.VERTICAL);
+    divider.getStyleClass().add("format-divider");
+    tools.add(new Tool(divider, null));
+    getChildren().add(divider);
+  }
+
+  private static HBox fontControl(Spinner<Integer> size) {
+    size.setEditable(true);
+    size.getStyleClass().add("editor-font-size");
+    size.setAccessibleText("Writing and preview text size in pixels");
+    size.setPrefWidth(76);
+    size.setMinWidth(70);
+    size.getEditor().setOnAction(event -> commitSize(size));
+    size.getEditor()
+        .focusedProperty()
+        .addListener(
+            (obs, old, focused) -> {
+              if (!focused) {
+                commitSize(size);
+              }
+            });
+    EditorTooltips.install(size, "Text size", null);
+    var label = new Label("Text size");
+    label.setLabelFor(size);
+    var control = new HBox(4, label, size);
+    control.getStyleClass().add("editor-font-control");
+    return control;
+  }
+
+  private static void commitSize(Spinner<Integer> size) {
+    size.commitValue();
+    // Restore a normalized value even when the user entered invalid text.
+    size.cancelEdit();
+  }
+
+  void handleShortcut(KeyEvent event, BooleanSupplier editingText) {
+    if (!event.isShortcutDown()) {
+      return;
+    }
+    for (var shortcut : shortcuts.entrySet()) {
+      var button = shortcut.getValue();
+      if (shortcut.getKey().match(event) && !button.isDisabled() && editingText.getAsBoolean()) {
+        button.fire();
+        event.consume();
+        return;
+      }
+    }
+  }
+
+  @Override
+  protected void layoutChildren() {
+    // Measure the themed controls at their current font size and reserve the ellipsis first.
+    double remaining =
+        getWidth() - snappedLeftInset() - snappedRightInset() - snapSizeX(more.prefWidth(-1));
+    int count = 0;
+    for (var tool : tools) {
+      remaining -= snapSpaceX(getSpacing()) + snapSizeX(tool.control().prefWidth(-1));
+      if (remaining < 0) {
+        break;
+      }
+      count++;
+    }
+    if (count > 0 && tools.get(count - 1).menuItem() == null) {
+      count--;
+    }
+    if (count != visibleCount) {
+      for (int i = 0; i < tools.size(); i++) {
+        var tool = tools.get(i);
+        boolean inline = i < count;
+        tool.control().setVisible(inline);
+        tool.control().setManaged(inline);
+        if (tool.menuItem() != null) {
+          tool.menuItem().setVisible(!inline);
+        }
+      }
+      viewSeparator.setVisible(count < tools.size());
+      visibleCount = count;
+    }
+    super.layoutChildren();
   }
 
   void setOnInsertImage(Runnable action) {
     image.setDisable(action == null);
-    image.setOnAction(
-        event -> {
-          if (action != null) {
-            action.run();
-          }
-        });
+    image.setOnAction(action == null ? null : event -> action.run());
   }
 
   void selectMode(String mode) {
@@ -145,49 +233,12 @@ final class EditorToolbar extends HBox {
         .ifPresent(modes::selectToggle);
   }
 
-  private RadioMenuItem view(String label, String mode, Consumer<String> action) {
-    var item = new RadioMenuItem(label);
-    item.setId("editor-view-" + mode.toLowerCase(java.util.Locale.ROOT));
+  private RadioMenuItem view(String label, String mode, ToolbarIcon icon, Consumer<String> action) {
+    var item = new RadioMenuItem(label, icon.graphic());
+    item.setId("editor-view-" + mode.toLowerCase(Locale.ROOT));
     item.setUserData(mode);
     item.setToggleGroup(modes);
     item.setOnAction(event -> action.accept(mode));
     return item;
-  }
-
-  private static MenuItem item(String label, String id, Runnable action) {
-    var item = new MenuItem(label);
-    item.setId("format-" + id);
-    item.setOnAction(event -> action.run());
-    return item;
-  }
-
-  private static Button tool(String label, String id, String hint, String path, Runnable action) {
-    var button = new Button(label, icon(path));
-    button.setId("format-" + id);
-    button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-    button.setTooltip(new Tooltip(hint));
-    button.setAccessibleText(hint);
-    button.setFocusTraversable(false);
-    button.setOnAction(event -> action.run());
-    button.getStyleClass().add("format-button");
-    return button;
-  }
-
-  private static Node divider() {
-    var divider = new Separator(Orientation.VERTICAL);
-    divider.getStyleClass().add("format-divider");
-    return divider;
-  }
-
-  private static Node icon(String path) {
-    var shape = new SVGPath();
-    shape.setContent(path);
-    shape.getStyleClass().add("editor-tool-icon");
-    var box = new StackPane(shape);
-    box.setMinSize(16, 16);
-    box.setPrefSize(16, 16);
-    box.setMaxSize(16, 16);
-    box.setMouseTransparent(true);
-    return box;
   }
 }

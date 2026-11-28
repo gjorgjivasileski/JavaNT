@@ -2,9 +2,23 @@ package dev.gorgi.notes.theme;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import atlantafx.base.theme.PrimerDark;
+import atlantafx.base.theme.PrimerLight;
 import org.junit.jupiter.api.Test;
 
 class ThemeTest {
+    @Test
+    void selectsPrimerForTheBackgroundAndReadableTextForFilledAccentControls() {
+        var light = Theme.fallback();
+        var dark = Theme.parse("background = '#15181e'\naccent = '#e3b341'", "Monospace");
+
+        assertAll(
+                () -> assertEquals(new PrimerLight().getUserAgentStylesheet(), light.userAgentStylesheet()),
+                () -> assertEquals(new PrimerDark().getUserAgentStylesheet(), dark.userAgentStylesheet()),
+                () -> assertTrue(light.fxStyle().contains("-color-fg-emphasis:#ffffff;")),
+                () -> assertTrue(dark.fxStyle().contains("-color-fg-emphasis:#000000;")));
+    }
+
     @Test
     void readsOmarchyLightAndDarkPalettesWithoutHardCodingLightColors() {
         for (String background : new String[]{"#fafafa", "#1a1b26"}) {

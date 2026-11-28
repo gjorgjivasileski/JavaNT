@@ -1,5 +1,7 @@
 package dev.gorgi.notes.theme;
 
+import atlantafx.base.theme.PrimerDark;
+import atlantafx.base.theme.PrimerLight;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +23,8 @@ public record Theme(
     String font,
     String noteColor,
     String taskColor) {
+  private static final String PRIMER_LIGHT = new PrimerLight().getUserAgentStylesheet();
+  private static final String PRIMER_DARK = new PrimerDark().getUserAgentStylesheet();
   private static final double MIN_TEXT_CONTRAST = 4.5;
   private static final List<String> PALETTE_COLORS =
       List.of(
@@ -313,28 +317,51 @@ public record Theme(
             Math.round(color.getBlue() * 255));
   }
 
+  private static boolean needsLightText(Color surface) {
+    return contrast(Color.WHITE, surface) > contrast(Color.BLACK, surface);
+  }
+
+  public String userAgentStylesheet() {
+    return needsLightText(Color.web(background)) ? PRIMER_DARK : PRIMER_LIGHT;
+  }
+
   public String fxStyle() {
-    return "-app-bg:"
-        + background
-        + ";-app-panel:"
-        + panel
-        + ";-app-border:"
-        + border
-        + ";-app-fg:"
-        + foreground
-        + ";-app-muted:"
-        + muted
-        + ";-app-accent:"
-        + accent
-        + ";-app-selection:"
-        + selection
-        + ";-note-color:"
-        + noteColor
-        + ";-task-color:"
-        + taskColor
-        + ";-fx-font-family:'"
-        + font
-        + "';";
+    var accentColor = Color.web(accent);
+    var hover = hex(Color.web(panel).interpolate(Color.web(selection), .65));
+    // Primer uses different neutral palette steps for hovered and pressed controls in each mode.
+    var neutralSteps =
+        needsLightText(Color.web(background))
+            ? "-color-base-6:-app-selection;-color-base-7:" + hover + ";"
+            : "-color-base-1:" + hover + ";-color-base-2:-app-selection;";
+    return """
+        -app-bg:%s;
+        -app-panel:%s;
+        -app-border:%s;
+        -app-fg:%s;
+        -app-muted:%s;
+        -app-accent:%s;
+        -app-selection:%s;
+        -note-color:%s;
+        -task-color:%s;
+        -fx-font-family:'%s';
+        -color-fg-emphasis:%s;
+        -color-accent-muted:%s66;
+        %s
+        """
+        .formatted(
+            background,
+            panel,
+            border,
+            foreground,
+            muted,
+            accent,
+            selection,
+            noteColor,
+            taskColor,
+            font,
+            needsLightText(accentColor) ? "#ffffff" : "#000000",
+            hex(accentColor),
+            neutralSteps);
   }
 
   public String webCss() {
@@ -354,7 +381,7 @@ public record Theme(
         + ";font-family:'"
         + font
         + "',monospace;font-size:14px;line-height:1.8;width:100%;margin:0;padding:8px;overflow-wrap:anywhere;min-height:80vh;box-sizing:border-box;outline:none}h1,h2,h3{line-height:1.35;letter-spacing:-.04em}h1{font-size:27px;margin:0"
-        + " 0 24px}h2{font-size:20px;margin-top:32px}a{color:"
+        + " 0 24px}h2{font-size:20px;margin-top:32px}body > :first-child{margin-top:0}a{color:"
         + accent
         + "}code,pre{font-family:inherit;background:"
         + panel

@@ -1,5 +1,6 @@
 package dev.gorgi.notes;
 
+import atlantafx.base.theme.Styles;
 import dev.gorgi.notes.editor.EmbeddedImage;
 import dev.gorgi.notes.editor.NoteEditor;
 import dev.gorgi.notes.markdown.TaskLinks;
@@ -9,6 +10,7 @@ import dev.gorgi.notes.theme.Theme;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -158,12 +160,14 @@ public final class NotesApp extends Application {
       theme = Theme.load();
     } catch (Exception e) {
       startupError = e;
+      theme = Theme.fallback();
     }
   }
 
   @Override
   public void start(Stage stage) {
     this.stage = stage;
+    setUserAgentStylesheet(theme.userAgentStylesheet());
     if (startupError != null) {
       var alert = new Alert(Alert.AlertType.ERROR, startupError.getMessage(), ButtonType.CLOSE);
       alert.setHeaderText("The notebook could not be opened");
@@ -229,7 +233,6 @@ public final class NotesApp extends Application {
                 stage.setTitle("JavaFX Notes");
               }
               renderTasks();
-              refreshHeaderCollection();
               changed();
             });
     var emptyTitle = new Label("Room for your next idea.");
@@ -564,7 +567,7 @@ public final class NotesApp extends Application {
     search.setMaxWidth(140);
     HBox.setHgrow(search, Priority.ALWAYS);
     newNoteButton = button("+  New note", this::newNote);
-    newNoteButton.getStyleClass().add("primary");
+    newNoteButton.getStyleClass().add(Styles.ACCENT);
     newNoteButton.setId("new-note");
     newNoteButton.setMinWidth(Region.USE_PREF_SIZE);
     newNoteButton.setAccessibleText("New note");
@@ -585,15 +588,20 @@ public final class NotesApp extends Application {
   }
 
   private void refreshHeaderCollection() {
+    var choices = new ArrayList<Workspace.Collection>();
+    choices.add(ALL_NOTES);
+    choices.addAll(collections);
     updatingHeaderCollection = true;
     try {
-      headerCollection.getItems().setAll(ALL_NOTES);
-      headerCollection.getItems().addAll(collections);
-      headerCollection.setValue(
-          collections.stream()
-              .filter(c -> c.id().equals(collectionFilter))
+      if (!headerCollection.getItems().equals(choices)) {
+        headerCollection.getItems().setAll(choices);
+      }
+      var active =
+          choices.stream()
+              .filter(collection -> collection.id().equals(collectionFilter))
               .findFirst()
-              .orElse(ALL_NOTES));
+              .orElse(ALL_NOTES);
+      headerCollection.getSelectionModel().select(active);
     } finally {
       updatingHeaderCollection = false;
     }
@@ -748,9 +756,10 @@ public final class NotesApp extends Application {
                       return;
                     }
                     try {
-                      if (body.getItems().size() == 2) {
+                      if (stage.isShowing() && body.getItems().size() == 2) {
                         // SplitPane distributes resize deltas equally. Finish that layout before
                         // restoring the chosen proportion, keeping both default and dragged sizes.
+                        body.applyCss();
                         body.layout();
                         body.setDividerPositions(
                             sidebarRight ? 1 - sidebarFraction : sidebarFraction);
@@ -1830,6 +1839,10 @@ public final class NotesApp extends Application {
   }
 
   private void applyTheme(Theme next) {
+    var stylesheet = next.userAgentStylesheet();
+    if (!stylesheet.equals(getUserAgentStylesheet())) {
+      setUserAgentStylesheet(stylesheet);
+    }
     theme = next;
     applyAppStyle();
     editors.values().forEach(editor -> editor.setTheme(theme));
@@ -1995,7 +2008,7 @@ public final class NotesApp extends Application {
                 }
               });
         });
-    dialog.getDialogPane().setStyle(theme.fxStyle());
+    dialog.getDialogPane().styleProperty().bind(root.styleProperty());
     return dialog;
   }
 

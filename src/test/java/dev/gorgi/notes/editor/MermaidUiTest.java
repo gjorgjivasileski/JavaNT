@@ -15,9 +15,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Worker;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.MenuButton;
 import javafx.scene.input.Clipboard;
 import javafx.scene.layout.StackPane;
@@ -268,6 +270,7 @@ class MermaidUiTest {
                   "#80b0ff",
                   "#303944",
                   "SansSerif");
+          Application.setUserAgentStylesheet(dark.userAgentStylesheet());
           stage.getScene().getRoot().setStyle(dark.fxStyle());
           editor.setTheme(dark);
           return null;
@@ -310,7 +313,9 @@ class MermaidUiTest {
     editors.add(editor);
     var root = new StackPane(editor);
     root.getStyleClass().add("app");
-    root.setStyle(Theme.fallback().fxStyle());
+    var theme = Theme.fallback();
+    Application.setUserAgentStylesheet(theme.userAgentStylesheet());
+    root.setStyle(theme.fxStyle());
     var scene = new Scene(root, 1000, 650);
     scene.getStylesheets().add(NoteEditor.class.getResource("../app.css").toExternalForm());
     stage.setScene(scene);
@@ -319,9 +324,14 @@ class MermaidUiTest {
   }
 
   private static void flowchart(NoteEditor editor) {
+    var button = (Button) editor.lookup("#format-flowchart");
+    if (button.isVisible()) {
+      button.fire();
+      return;
+    }
     ((MenuButton) editor.lookup("#editor-more"))
         .getItems().stream()
-            .filter(item -> "Flowchart".equals(item.getText()))
+            .filter(item -> item.isVisible() && "Flowchart".equals(item.getText()))
             .findFirst()
             .orElseThrow()
             .fire();

@@ -158,9 +158,7 @@ class UiSmokeTest {
                 var range = (JSObject) ((JSObject) document).call("createRange");
                 range.call("setStart", editedText, start); range.call("setEnd", editedText, start + "Edited".length());
                 selectPreviewRange(range);
-                activeEditor().lookupAll(".format-button").stream()
-                        .filter(node -> node instanceof Button button && button.getText().equals("B"))
-                        .map(Button.class::cast).findFirst().orElseThrow().fire();
+                ((Button) activeEditor().lookup("#format-bold")).fire();
                 return null;
             });
             await(() -> fxUnchecked(() -> activeEditor().source().getText().contains("**Edited** in Read mode.")));
@@ -450,8 +448,11 @@ class UiSmokeTest {
             fx(() -> {
                 var root = stage.getScene().getRoot(); root.applyCss(); root.layout();
                 var editor = activeEditor();
-                for (var button : editor.lookupAll(".format-button"))
-                    assertWithinWidth(button, editor, "Formatting button");
+                for (var button : editor.lookupAll(".format-button")) {
+                    if (button.isVisible()) {
+                        assertWithinWidth(button, editor, "Formatting button");
+                    }
+                }
                 assertWithinWidth(editor.lookup("#editor-more"), editor, "Editor view menu");
                 assertWithinWidth(root.lookup("#search-notes"), root, "Search field");
                 assertWithinWidth(headerCollection(), root, "Collection dropdown");
@@ -1203,8 +1204,7 @@ class UiSmokeTest {
         tabs().getSelectionModel().select(tabs().getTabs().stream().filter(tab -> id.equals(tab.getUserData())).findFirst().orElseThrow());
     }
     private Button checklistTool() {
-        return activeEditor().lookupAll(".format-button").stream().filter(Button.class::isInstance)
-                .map(Button.class::cast).filter(button -> button.getText().equals("☐")).findFirst().orElseThrow();
+        return (Button) activeEditor().lookup("#format-checklist");
     }
     private Node previewParagraph(String text) {
         var preview = activePreview();

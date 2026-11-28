@@ -8,12 +8,14 @@
     <maven.compiler.release>27</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <javafx.version>27.0.1.1</javafx.version><commonmark.version>0.30.0</commonmark.version>
+    <atlantafx.version>3.0.0</atlantafx.version>
     <app.main>dev.gorgi.javafxnotes/dev.gorgi.notes.NotesApp</app.main>
     <native.output>${project.build.directory}/native</native.output>
   </properties>
   <dependencies>
     <dependency><groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId><version>${javafx.version}</version></dependency>
     <dependency><groupId>org.openjfx</groupId><artifactId>javafx-web</artifactId><version>${javafx.version}</version></dependency>
+    <dependency><groupId>io.github.mkpaz</groupId><artifactId>atlantafx-base</artifactId><version>${atlantafx.version}</version></dependency>
     <dependency><groupId>org.commonmark</groupId><artifactId>commonmark</artifactId><version>${commonmark.version}</version></dependency>
     <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-gfm-tables</artifactId><version>${commonmark.version}</version></dependency>
     <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-gfm-strikethrough</artifactId><version>${commonmark.version}</version></dependency>

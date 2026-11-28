@@ -1,6 +1,6 @@
 # Flowcharts
 
-Choose **⋯ → Flowchart** in a note or task to insert a starter diagram. In Text view, the diagram opens with a source editor; changes autosave and redraw after a short pause. Use **Edit diagram** to reopen that editor, **Done editing** to close it, or **Delete diagram** to remove the chart.
+Choose **Flowchart** on the formatting toolbar to insert a starter diagram in a note or task. In a narrow editor, find **Flowchart** in the **⋯** menu. In Text view, the diagram opens with a source editor. Changes autosave and redraw after a short pause. Use **Edit diagram** to reopen that editor, **Done editing** to close it, or **Delete diagram** to remove the chart.
 
 In Markdown or Split view, write a fenced `mermaid` block:
 
