@@ -381,7 +381,7 @@ public record Theme(
         + ";font-family:'"
         + font
         + "',monospace;font-size:14px;line-height:1.8;width:100%;margin:0;padding:8px;overflow-wrap:anywhere;min-height:80vh;box-sizing:border-box;outline:none}h1,h2,h3{line-height:1.35;letter-spacing:-.04em}h1{font-size:27px;margin:0"
-        + " 0 24px}h2{font-size:20px;margin-top:32px}a{color:"
+        + " 0 24px}h2{font-size:20px;margin-top:32px}body > :first-child{margin-top:0}a{color:"
         + accent
         + "}code,pre{font-family:inherit;background:"
         + panel

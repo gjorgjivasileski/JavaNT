@@ -19,6 +19,7 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Worker;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.MenuButton;
 import javafx.scene.input.Clipboard;
 import javafx.scene.layout.StackPane;
@@ -323,9 +324,14 @@ class MermaidUiTest {
   }
 
   private static void flowchart(NoteEditor editor) {
+    var button = (Button) editor.lookup("#format-flowchart");
+    if (button.isVisible()) {
+      button.fire();
+      return;
+    }
     ((MenuButton) editor.lookup("#editor-more"))
         .getItems().stream()
-            .filter(item -> "Flowchart".equals(item.getText()))
+            .filter(item -> item.isVisible() && "Flowchart".equals(item.getText()))
             .findFirst()
             .orElseThrow()
             .fire();

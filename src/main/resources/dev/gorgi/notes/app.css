@@ -91,31 +91,53 @@
 .tab-pane:focus-visible .tab:selected .focus-indicator {
     -fx-border-color: -app-muted; -fx-border-style: dotted; -fx-border-insets: 1;
 }
-.format-toolbar { -fx-alignment: top-left; -fx-spacing: 6; -fx-padding: 4 8; -fx-border-width: 0 0 1 0; -fx-border-color: -app-border; }
-.format-tools { -fx-alignment: center-left; -fx-row-valignment: center; }
+.format-toolbar {
+    -fx-alignment: center-left; -fx-spacing: 2; -fx-padding: 1 4;
+    -fx-background-color: -app-panel;
+    -fx-border-width: 0 0 1 0; -fx-border-color: -app-border;
+}
 .format-button, .editor-more {
     -color-button-bg: transparent; -color-button-border: transparent;
     -color-button-bg-hover: -app-selection; -color-button-border-hover: -app-selection;
-    -color-button-bg-focused: -app-bg;
-    -fx-background-radius: 16, 15; -fx-padding: 7;
+    -color-button-bg-focused: transparent;
+    -fx-background-radius: 5, 4; -fx-padding: 0; -fx-alignment: center;
     -fx-min-width: 30; -fx-pref-width: 30; -fx-max-width: 30;
-    -fx-min-height: 30; -fx-pref-height: 30; -fx-max-height: 30;
+    -fx-min-height: 28; -fx-pref-height: 28; -fx-max-height: 28;
 }
-.editor-more:showing { -fx-background-color: -app-accent, -app-selection; }
-.editor-tool-icon { -fx-fill: transparent; -fx-stroke: -app-muted; -fx-stroke-width: 1.5; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; }
-.format-button:hover .editor-tool-icon, .editor-more:hover .editor-tool-icon, .editor-more:showing .editor-tool-icon { -fx-stroke: -app-fg; }
-.editor-more .editor-tool-icon { -fx-stroke-width: 2.5; }
+.editor-more:showing { -fx-background-color: -app-border, -app-selection; }
+.editor-tool-icon {
+    -editor-icon-ink: -color-fg-muted;
+    -fx-fill: transparent; -fx-stroke: -editor-icon-ink; -fx-stroke-width: 1.5;
+    -fx-stroke-line-cap: round; -fx-stroke-line-join: round;
+}
+.editor-tool-icon.editor-tool-filled { -fx-fill: -editor-icon-ink; -fx-stroke: null; }
+.format-button:hover .editor-tool-icon,
+.editor-more:hover > .label .editor-tool-icon,
+.editor-more:showing > .label .editor-tool-icon,
+.menu-item:focused .editor-tool-icon {
+    -editor-icon-ink: -color-fg-default;
+}
 .editor-more > .arrow-button { -fx-padding: 0; }
-.editor-more > .arrow-button > .arrow { -fx-min-width: 0; -fx-padding: 0; -fx-shape: ""; }
+.editor-more > .arrow-button > .arrow { -fx-min-width: 0; -fx-padding: 0; -fx-shape: none; }
 .editor-more > .label { -fx-padding: 0; }
-.format-divider { -fx-pref-height: 16; -fx-max-height: 16; -fx-padding: 0 4; }
-.editor-font-control { -fx-alignment: center-left; -fx-padding: 0 4; }
+.editor-more .menu-item { -fx-padding: 4 8; }
+.editor-tool-tooltip {
+    -fx-background-color: -color-border-default, -color-bg-subtle;
+    -fx-background-radius: 5, 4; -fx-padding: 4 7; -fx-font-size: 12px; -fx-opacity: 1;
+}
+.editor-tip-label { -fx-text-fill: -color-fg-default; }
+.editor-tip-shortcut {
+    -fx-background-color: -color-neutral-muted; -fx-background-radius: 3;
+    -fx-text-fill: -color-fg-default; -fx-font-size: .916667em; -fx-padding: 0 3;
+}
+.format-divider:vertical { -fx-pref-height: 16; -fx-max-height: 16; -fx-padding: 0 2; }
+.editor-font-control { -fx-alignment: center-left; -fx-padding: 0 2; }
 .editor-font-control > .label { -fx-font-size: .833333em; }
 .editor-font-size .text-field { -fx-padding: 1.5 4; }
 .editor-font-size .increment-arrow-button, .editor-font-size .decrement-arrow-button { -fx-padding: 2 4; }
-.pane-heading { -fx-padding: 6 8; }
+.pane-heading { -fx-padding: 2 8; }
 .text-area.markdown-source { -fx-font-size: 1.083333em; -fx-background-radius: 0; -fx-padding: 1; }
-.markdown-source .content { -fx-background-color: -app-bg; -fx-padding: 6 8 8; }
+.markdown-source .content { -fx-background-color: -app-bg; -fx-padding: 4 8 8; }
 .editor-footer { -fx-padding: 6 8; -fx-font-size: .833333em; -fx-border-width: 1 0 0 0; -fx-border-color: -app-border; }
 .editor-footer .label { -fx-text-fill: -app-muted; }
 .app-status { -fx-alignment: center-left; -fx-padding: 8 22; -fx-font-size: .833333em; -fx-background-color: -app-panel; -fx-border-width: 1 0 0 0; -fx-border-color: -app-border; }
@@ -133,8 +155,6 @@
 .sidebar .scroll-bar { -fx-pref-width: 4.5; -fx-pref-height: 4.5; }
 .sidebar .scroll-bar .thumb { -fx-background-insets: 1; -fx-background-radius: 1.5; }
 .app:compact .app-header, .app:short .app-header { -fx-padding: 1.5 6; }
-.app:compact .format-toolbar { -fx-padding: 3 5; -fx-spacing: 3; }
-.app:compact .markdown-source .content { -fx-padding: 6 8; }
 .app:compact .app-status { -fx-padding: 7 12; }
 .app:short .sidebar { -fx-padding: 4 5 3; }
 .app:short .sidebar-section { -fx-spacing: 3; }

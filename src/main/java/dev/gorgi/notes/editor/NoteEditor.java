@@ -22,12 +22,8 @@ import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextArea;
-import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyCodeCombination;
-import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -302,17 +298,15 @@ public final class NoteEditor extends VBox {
     previewDelay.setOnFinished(e -> render());
     commitDelay.setOnFinished(e -> flushPendingEdits());
     source.addEventFilter(
+        KeyEvent.KEY_PRESSED, event -> toolbar.handleShortcut(event, () -> true));
+    preview.addEventFilter(
         KeyEvent.KEY_PRESSED,
-        e -> {
-          if (new KeyCodeCombination(KeyCode.B, KeyCombination.SHORTCUT_DOWN).match(e)) {
-            wrap("**", "**", "bold text");
-            e.consume();
-          }
-          if (new KeyCodeCombination(KeyCode.I, KeyCombination.SHORTCUT_DOWN).match(e)) {
-            wrap("*", "*", "italic text");
-            e.consume();
-          }
-        });
+        event ->
+            toolbar.handleShortcut(
+                event,
+                () ->
+                    Boolean.TRUE.equals(
+                        preview.getEngine().executeScript("document.activeElement?.isContentEditable"))));
     applyEditorFontSize();
     updateCount();
     render();
@@ -463,23 +457,7 @@ public final class NoteEditor extends VBox {
           }
         });
     fontSize.setValueFactory(values);
-    fontSize.setEditable(true);
     fontSize.setId("editor-font-size");
-    fontSize.getStyleClass().add("editor-font-size");
-    fontSize.setAccessibleText("Writing and preview text size in pixels");
-    fontSize.setTooltip(new Tooltip("Writing and preview text size · 8–40 px"));
-    fontSize.setPrefWidth(76);
-    fontSize.setMinWidth(70);
-    fontSize.getEditor().setOnAction(event -> commitFontSize());
-    fontSize
-        .getEditor()
-        .focusedProperty()
-        .addListener(
-            (obs, old, focused) -> {
-              if (!focused) {
-                commitFontSize();
-              }
-            });
     fontSize
         .valueProperty()
         .addListener(
@@ -491,12 +469,6 @@ public final class NoteEditor extends VBox {
               applyEditorFontSize();
               onEditorFontSizeChanged.accept(value.doubleValue());
             });
-  }
-
-  private void commitFontSize() {
-    fontSize.commitValue();
-    // Reformat even when invalid input resolves to the already-selected value.
-    fontSize.cancelEdit();
   }
 
   private static int normalizedFontSize(double size) {
