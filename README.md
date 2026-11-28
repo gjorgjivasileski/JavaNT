@@ -10,7 +10,7 @@
 | Windows | JDK 27 for Windows and a desktop session. |
 | macOS | JDK 27 for your Mac's processor architecture. |
 
-Set `JAVA_HOME` to your JDK installation and make `java` available on `PATH`. To build from source, install **Apache Maven 3.9 or newer** and make `mvn` available on `PATH`. The first build needs internet access to download dependencies, including JavaFX 26.0.2; a separate JavaFX installation is unnecessary.
+Set `JAVA_HOME` to your JDK installation and make `java` available on `PATH`. To build from source, install **Apache Maven 3.9 or newer** and make `mvn` available on `PATH`. The first build downloads JavaFX 27.0.1.1 and the other dependencies automatically.
 
 ## 2. Build and start the app
 
@@ -39,7 +39,7 @@ java -jar target/javafx-notes-1.0.1-all.jar
 
 You can copy the JAR anywhere and use its new path in the command. Running the JAR requires Java 27 or newer. Maven is only needed to build it.
 
-The shaded JAR can print JavaFX's unsupported-configuration warning because it loads JavaFX from the classpath. [JavaFX officially requires named modules](https://openjfx.io/javadoc/26/javafx.graphics/javafx/application/Application.html); `mvn javafx:run` uses the module path.
+The shaded JAR can print JavaFX's unsupported-configuration warning because it loads JavaFX from the classpath. `mvn javafx:run` uses the supported module path. [JavaFX 27 launch requirements](https://openjfx.io/javadoc/27/javafx.graphics/javafx/application/Application.html)
 
 ## 5. Features
 
